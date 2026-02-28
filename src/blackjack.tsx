@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { useCachedState } from "@raycast/utils";
 import { useRef, useState } from "react";
 
 type Suit = "♠" | "♥" | "♦" | "♣";
@@ -62,8 +63,9 @@ export default function Command() {
   const [dealerHand, setDealerHand] = useState<Card[]>([]);
   const [gameState, setGameState] = useState<GameState>("home");
   const [message, setMessage] = useState("Press 'Deal Cards' to start!");
-  const [chips, setChips] = useState(1000);
-  const [wager, setWager] = useState(100);
+  const [chips, setChips] = useCachedState<number>("chips", 1000);
+  const [wager, setWager] = useCachedState<number>("wager", 100);
+  const [showLabels, setShowLabels] = useCachedState<boolean>("showLabels", true);
   const [selectedItemId, setSelectedItemId] = useState("new-game");
   const selectionLockUntil = useRef(0);
 
@@ -162,11 +164,11 @@ export default function Command() {
     setPlayerHand(pHand);
     setDealerHand(dHand);
 
-    setChips((current) => {
+    setChips((current = 1000) => {
       let next = current;
       if (msg.includes("Blackjack") || msg.includes("You win") || msg.includes("Dealer busts")) next = current + wager;
       if (msg.includes("Bust! You lose.") || msg.includes("Dealer wins!")) next = Math.max(0, current - wager);
-      setWager((currentWager) => clampWager(currentWager, next));
+      setWager((currentWager = 100) => clampWager(currentWager, next));
       return next;
     });
   };
@@ -179,12 +181,12 @@ export default function Command() {
 
   const increaseWager = () => {
     if (gameState !== "home") return;
-    setWager((current) => clampWager(current + WAGER_STEP, chips));
+    setWager((current = 100) => clampWager(current + WAGER_STEP, chips));
   };
 
   const decreaseWager = () => {
     if (gameState !== "home") return;
-    setWager((current) => clampWager(current - WAGER_STEP, chips));
+    setWager((current = 100) => clampWager(current - WAGER_STEP, chips));
   };
 
   const allIn = () => {
@@ -236,11 +238,23 @@ export default function Command() {
   const boardHeight = 290;
   const boardSvg = `
   <svg xmlns="http://www.w3.org/2000/svg" width="${boardWidth}" height="${boardHeight}" viewBox="0 0 ${boardWidth} ${boardHeight}">
-    <rect x="6" y="4" width="130" height="22" rx="8" fill="rgba(51,65,85,0.42)" />
-    <text x="12" y="20" font-family="ui-sans-serif, system-ui" font-size="14" font-weight="700" fill="#f8fafc">Dealer (${dealerTotalText})</text>
+    ${
+      showLabels
+        ? `
+    <rect x="6" y="4" width="100" height="22" rx="4" fill="#ffffff" stroke="#000000" stroke-width="1" />
+    <text x="12" y="20" font-family="ui-sans-serif, system-ui" font-size="13" font-weight="700" fill="#000000">Dealer (${dealerTotalText})</text>
+    `
+        : ""
+    }
     ${renderHandSvg(dealerHand, rowTop, gameState === "playing")}
-    <rect x="6" y="154" width="100" height="22" rx="8" fill="rgba(51,65,85,0.42)" />
-    <text x="12" y="170" font-family="ui-sans-serif, system-ui" font-size="14" font-weight="700" fill="#f8fafc">You (${playerValue})</text>
+    ${
+      showLabels
+        ? `
+    <rect x="6" y="154" width="100" height="22" rx="4" fill="#ffffff" stroke="#000000" stroke-width="1" />
+    <text x="12" y="170" font-family="ui-sans-serif, system-ui" font-size="13" font-weight="700" fill="#000000">You (${playerValue})</text>
+    `
+        : ""
+    }
     ${renderHandSvg(playerHand, rowBottom)}
   </svg>
   `;
@@ -257,50 +271,68 @@ export default function Command() {
   const isPlaying = gameState === "playing";
   const isHome = gameState === "home";
 
-  const actionPanel = (primary: "hit" | "stand" | "new" | "reset" | "wager-up" | "wager-down" | "wager-all-in") => (
+  const actionPanel = (primary: "hit" | "stand" | "new" | "wager-up" | "wager-down" | "wager-all-in" | "reset") => (
     <ActionPanel>
-      {primary === "hit" && isPlaying && (
-        <Action title="Hit" onAction={hit} shortcut={{ modifiers: [], key: "return" }} />
-      )}
-      {primary === "stand" && isPlaying && (
-        <Action title="Stand" onAction={() => stand()} shortcut={{ modifiers: [], key: "return" }} />
-      )}
-      {primary === "new" && !isPlaying && (
-        <Action title="Deal Cards" onAction={startNewGame} shortcut={{ modifiers: [], key: "return" }} />
-      )}
-      {primary === "reset" && isHome && (
-        <Action title="Reset Chips" onAction={resetChips} shortcut={{ modifiers: [], key: "return" }} />
-      )}
-      {primary === "wager-up" && isHome && (
-        <Action title="Increase Wager" onAction={increaseWager} shortcut={{ modifiers: [], key: "return" }} />
-      )}
-      {primary === "wager-down" && isHome && (
-        <Action title="Decrease Wager" onAction={decreaseWager} shortcut={{ modifiers: [], key: "return" }} />
-      )}
-      {primary === "wager-all-in" && isHome && (
-        <Action title="Wager All In" onAction={allIn} shortcut={{ modifiers: [], key: "return" }} />
-      )}
+      <ActionPanel.Section>
+        {primary === "hit" && isPlaying && (
+          <Action title="Hit" onAction={hit} shortcut={{ modifiers: [], key: "return" }} />
+        )}
+        {primary === "stand" && isPlaying && (
+          <Action title="Stand" onAction={() => stand()} shortcut={{ modifiers: [], key: "return" }} />
+        )}
+        {primary === "new" && !isPlaying && (
+          <Action title="Deal Cards" onAction={startNewGame} shortcut={{ modifiers: [], key: "return" }} />
+        )}
+        {primary === "wager-up" && isHome && (
+          <Action title="Increase Wager" onAction={increaseWager} shortcut={{ modifiers: [], key: "return" }} />
+        )}
+        {primary === "wager-down" && isHome && (
+          <Action title="Decrease Wager" onAction={decreaseWager} shortcut={{ modifiers: [], key: "return" }} />
+        )}
+        {primary === "wager-all-in" && isHome && (
+          <Action title="Wager All in" onAction={allIn} shortcut={{ modifiers: [], key: "return" }} />
+        )}
+        {primary === "reset" && isHome && (
+          <Action title="Reset Chips" onAction={resetChips} shortcut={{ modifiers: [], key: "return" }} />
+        )}
 
-      {isPlaying && primary !== "hit" && (
-        <Action title="Hit" onAction={hit} shortcut={{ modifiers: [], key: "h" }} />
-      )}
-      {isPlaying && primary !== "stand" && (
-        <Action title="Stand" onAction={() => stand()} shortcut={{ modifiers: [], key: "s" }} />
-      )}
-      {!isPlaying && primary !== "new" && (
-        <Action title="Deal Cards" onAction={startNewGame} shortcut={{ modifiers: [], key: "n" }} />
-      )}
-      {isHome && primary !== "wager-up" && (
-        <Action title="Increase Wager" onAction={increaseWager} shortcut={{ modifiers: ["cmd"], key: "arrowUp" }} />
-      )}
-      {isHome && primary !== "wager-down" && (
-        <Action title="Decrease Wager" onAction={decreaseWager} shortcut={{ modifiers: ["cmd"], key: "arrowDown" }} />
-      )}
-      {isHome && primary !== "wager-all-in" && (
-        <Action title="Wager All In" onAction={allIn} shortcut={{ modifiers: ["cmd"], key: "a" }} />
-      )}
-      {isHome && primary !== "reset" && (
-        <Action title="Reset Chips" onAction={resetChips} shortcut={{ modifiers: ["cmd"], key: "r" }} />
+        {isPlaying && primary !== "hit" && <Action title="Hit" onAction={hit} shortcut={{ modifiers: [], key: "h" }} />}
+        {isPlaying && primary !== "stand" && (
+          <Action title="Stand" onAction={() => stand()} shortcut={{ modifiers: [], key: "s" }} />
+        )}
+        {!isPlaying && primary !== "new" && (
+          <Action title="Deal Cards" onAction={startNewGame} shortcut={{ modifiers: [], key: "n" }} />
+        )}
+        {isHome && primary !== "wager-up" && (
+          <Action title="Increase Wager" onAction={increaseWager} shortcut={{ modifiers: ["cmd"], key: "arrowUp" }} />
+        )}
+        {isHome && primary !== "wager-down" && (
+          <Action title="Decrease Wager" onAction={decreaseWager} shortcut={{ modifiers: ["cmd"], key: "arrowDown" }} />
+        )}
+        {isHome && primary !== "wager-all-in" && (
+          <Action title="Wager All in" onAction={allIn} shortcut={{ modifiers: ["cmd"], key: "a" }} />
+        )}
+      </ActionPanel.Section>
+
+      <ActionPanel.Section title="Settings">
+        <Action
+          title={showLabels ? "Hide Hand Labels" : "Show Hand Labels"}
+          onAction={() => setShowLabels((prev) => !prev)}
+          icon={showLabels ? Icon.EyeDisabled : Icon.Eye}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+        />
+      </ActionPanel.Section>
+
+      {isHome && (
+        <ActionPanel.Section title="Danger Zone">
+          <Action
+            title="Reset Chips"
+            onAction={resetChips}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+            style={Action.Style.Destructive}
+            icon={Icon.Trash}
+          />
+        </ActionPanel.Section>
       )}
     </ActionPanel>
   );
@@ -317,65 +349,45 @@ export default function Command() {
     >
       {isPlaying ? (
         <>
-          <List.Item
-            id="hit"
-            icon={Icon.PlusCircle}
-            title="Hit"
-            subtitle="Take one more card"
-            detail={detail}
-            actions={actionPanel("hit")}
-          />
-          <List.Item
-            id="stand"
-            icon={Icon.CheckCircle}
-            title="Stand"
-            subtitle="End your turn"
-            detail={detail}
-            actions={actionPanel("stand")}
-          />
+          <List.Item id="hit" icon={Icon.PlusCircle} title="Hit" detail={detail} actions={actionPanel("hit")} />
+          <List.Item id="stand" icon={Icon.CheckCircle} title="Stand" detail={detail} actions={actionPanel("stand")} />
         </>
       ) : (
         <>
-          <List.Item
-            id="new-game"
-            icon={Icon.Play}
-            title="Deal Cards"
-            subtitle="Start next round"
-            detail={detail}
-            actions={actionPanel("new")}
-          />
-          <List.Item
-            id="increase-wager"
-            icon={Icon.ChevronUp}
-            title={`Increase Wager (+${WAGER_STEP})`}
-            subtitle={`Current: ${wager}`}
-            detail={detail}
-            actions={actionPanel("wager-up")}
-          />
-          <List.Item
-            id="decrease-wager"
-            icon={Icon.ChevronDown}
-            title={`Decrease Wager (-${WAGER_STEP})`}
-            subtitle={`Current: ${wager}`}
-            detail={detail}
-            actions={actionPanel("wager-down")}
-          />
-          <List.Item
-            id="all-in"
-            icon={Icon.Bolt}
-            title="All In"
-            subtitle={`Wager ${chips} chips`}
-            detail={detail}
-            actions={actionPanel("wager-all-in")}
-          />
-          <List.Item
-            id="reset-chips"
-            icon={Icon.Coins}
-            title="Reset Chips"
-            subtitle="Set chips back to 1000"
-            detail={detail}
-            actions={actionPanel("reset")}
-          />
+          <List.Item id="new-game" icon={Icon.Play} title="Deal Cards" detail={detail} actions={actionPanel("new")} />
+          {chips > 0 ? (
+            <>
+              <List.Item
+                id="increase-wager"
+                icon={Icon.ChevronUp}
+                title={`Increase Wager (+${WAGER_STEP})`}
+                detail={detail}
+                actions={actionPanel("wager-up")}
+              />
+              <List.Item
+                id="decrease-wager"
+                icon={Icon.ChevronDown}
+                title={`Decrease Wager (-${WAGER_STEP})`}
+                detail={detail}
+                actions={actionPanel("wager-down")}
+              />
+              <List.Item
+                id="all-in"
+                icon={Icon.Bolt}
+                title="All In"
+                detail={detail}
+                actions={actionPanel("wager-all-in")}
+              />
+            </>
+          ) : (
+            <List.Item
+              id="reset-chips"
+              icon={Icon.Coins}
+              title="Reset Chips"
+              detail={detail}
+              actions={actionPanel("reset")}
+            />
+          )}
         </>
       )}
     </List>
