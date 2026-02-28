@@ -1,9 +1,5 @@
 # 🃏 Blackjack for Raycast
 
-<p align="center">
-  <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License MIT" />
-</p>
-
 Whether you know it as **21**, **Vingt-et-Un**, or **Pontoon**, the goal remains the same: outsmart the dealer without going bust. This extension brings the classic high-stakes table experience directly into your Raycast command bar, stripped of the noise and optimized for pure gameplay.
 
 Experience a refined digital deck designed for the modern desktop. From the satisfying snap of keyboard-driven actions to the clean, high-contrast SVG cards, every detail has been tuned to feel like a native part of your macOS environment. No distractions, just the cards and your strategy.
